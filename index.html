@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaySalam - Learn Kyrgyz</title>
+    <style>
+        :root {
+            --primary: #C8102E; /* Kyrgyz Red */
+            --white: #FFFFFF;
+            --gray: #f4f4f4;
+            --text: #333;
+            --shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--gray);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        #app-container {
+            background: var(--white);
+            width: 95%;
+            max-width: 600px;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            border-top: 10px solid var(--primary);
+            text-align: center;
+            position: relative;
+        }
+
+        /* Lesson Styles */
+        .card {
+            background: var(--primary);
+            color: white;
+            padding: 40px 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .card:active { transform: scale(0.98); }
+        .card h2 { margin: 0; font-size: 2.2rem; }
+        .card p { font-style: italic; opacity: 0.9; font-size: 1.2rem; }
+
+        /* Speaker Button Style */
+        .speaker-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: white;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.3s;
+            z-index: 10;
+        }
+
+        .speaker-btn:hover {
+            background: rgba(255, 255, 255, 0.4);
+            transform: scale(1.1);
+        }
+
+        .nav-btns { display: flex; justify-content: space-between; gap: 10px; }
+        
+        button {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        button:hover { background: var(--primary); color: white; }
+        .action-btn { background: var(--primary); color: white; margin-top: 15px; width: 100%; }
+
+        .hidden { display: none; }
+        #timer { color: var(--primary); font-size: 1.5rem; font-weight: bold; }
+        
+        /* Quiz specific grid */
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.85rem; }
+        th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        .correct { color: green; font-weight: bold; }
+        .wrong { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="lesson-screen">
+        <h1>Сабак (Lesson)</h1>
+        <p>Tap the card to see translation</p>
+        
+        <div class="card">
+            <button class="speaker-btn" onclick="event.stopPropagation(); speakText();">🔊</button>
+            
+            <div onclick="flipCard()">
+                <h2 id="lesson-text">Салам</h2>
+                <p id="lesson-sub">(Salam)</p>
+            </div>
+        </div>
+
+        <div class="nav-btns">
+            <button onclick="prevLesson()">Back</button>
+            <button onclick="nextLesson()">Next</button>
+        </div>
+        <p><span id="lesson-count">1</span> / 50</p>
+        <button class="action-btn" onclick="startQuizMode()">Start Quiz (1 Min)</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div style="display:flex; justify-content: space-between; align-items: center;">
+            <p>Суроо: <span id="q-idx">1</span>/10</p>
+            <div id="timer">01:00</div>
+        </div>
+        <h2 id="quiz-question">...</h2>
+        <div id="options" class="options-grid"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>Жыйынтык (Result)</h2>
+        <p style="font-size: 2rem; color: var(--primary);">Score: <span id="final-score">0</span>/10</p>
+        <div style="max-height: 300px; overflow-y: auto;">
+            <table id="results-table">
+                <thead>
+                    <tr><th>Phrase</th><th>Answer</th><th>Correct</th></tr>
+                </thead>
+                <tbody id="results-body"></tbody>
+            </table>
+        </div>
+        <button class="action-btn" onclick="location.reload()">Back to Lesson</button>
+    </div>
+</div>
+
+<script>
+    const phrases = [
+        { q: "Салам (Salam)", a: "Hello", o: ["Goodbye", "Hello", "Please", "Thanks"] },
+        { q: "Кандайсың? (Kandaysyng?)", a: "How are you?", o: ["Where is it?", "How are you?", "Who are you?", "Good morning"] },
+        { q: "Рахмат (Rakhmat)", a: "Thank you", o: ["Sorry", "Yes", "Thank you", "No"] },
+        { q: "Жакшы (Jakshy)", a: "Good", o: ["Bad", "Good", "Hot", "Cold"] },
+        { q: "Ооба (Ooba)", a: "Yes", o: ["No", "Maybe", "Yes", "Always"] },
+        { q: "Жок (Jok)", a: "No", o: ["Yes", "Never", "No", "Stop"] },
+        { q: "Сураныч (Suranych)", a: "Please", o: ["Please", "Go", "Help", "Wait"] },
+        { q: "Кош келиңиздер (Kosh kelingizder)", a: "Welcome", o: ["Welcome", "Goodbye", "Excuse me", "Good night"] },
+        { q: "Кутмандуу таң (Kutmanduu tang)", a: "Good morning", o: ["Good night", "Good afternoon", "Good morning", "Hello"] },
+        { q: "Жакшы калыңыз (Jakshy kalyngyz)", a: "Stay well / Goodbye", o: ["See you", "Stay well / Goodbye", "Hello", "Good luck"] },
+        { q: "Атыңыз ким? (Atyngyz kim?)", a: "What is your name?", o: ["How old are you?", "Where are you from?", "What is your name?", "Who is he?"] },
+        { q: "Менин атым... (Menin atym...)", a: "My name is...", o: ["I am from...", "My name is...", "I live in...", "I like..."] },
+        { q: "Түшүнбөйм (Tüshünböym)", a: "I don't understand", o: ["I understand", "I don't understand", "Speak slowly", "I know"] },
+        { q: "Кечириңиз (Kechiringiz)", a: "Excuse me / Sorry", o: ["Help", "Excuse me / Sorry", "Yes", "No problem"] },
+        { q: "Сиз англисче сүйлөйсүзбү? (Siz anglische süylöysüzbü?)", a: "Do you speak English?", o: ["Do you speak English?", "Where is the toilet?", "How much is this?", "Help me"] },
+        { q: "Бул канча турат? (Bul kancha turat?)", a: "How much is this?", o: ["Where is the shop?", "How much is this?", "Who is this?", "What is that?"] },
+        { q: "Ачкамын (Achkamyn)", a: "I am hungry", o: ["I am tired", "I am thirsty", "I am hungry", "I am happy"] },
+        { q: "Суу (Suu)", a: "Water", o: ["Bread", "Water", "Tea", "Milk"] },
+        { q: "Нан (Nan)", a: "Bread", o: ["Meat", "Apple", "Bread", "Salt"] },
+        { q: "Даамдуу (Daamduu)", a: "Delicious", o: ["Expensive", "Hot", "Delicious", "Bitter"] },
+        { q: "Токто (Tokto)", a: "Stop", o: ["Go", "Run", "Stop", "Turn"] },
+        { q: "Оң (Ong)", a: "Right", o: ["Left", "Right", "Straight", "Back"] },
+        { q: "Сол (Sol)", a: "Left", o: ["Up", "Down", "Right", "Left"] },
+        { q: "Бул эмне? (Bul emne?)", a: "What is this?", o: ["Who is that?", "What is this?", "Where is it?", "How is it?"] },
+        { q: "Кайда? (Kayda?)", a: "Where?", o: ["When?", "Where?", "Who?", "Why?"] },
+        { q: "Качан? (Kachan?)", a: "When?", o: ["Why?", "How?", "When?", "Where?"] },
+        { q: "Эмнеге? (Emnege?)", a: "Why?", o: ["Why?", "Who?", "Which?", "How?"] },
+        { q: "Чоң (Chong)", a: "Big", o: ["Small", "Big", "Fast", "Slow"] },
+        { q: "Кичинекей (Kichinekey)", a: "Small", o: ["Big", "Heavy", "Small", "Light"] },
+        { q: "Жардам бериңиз! (Jardam beringiz!)", a: "Help me!", o: ["Look!", "Help me!", "Wait!", "Listen!"] },
+        { q: "Мен билем (Men bilem)", a: "I know", o: ["I know", "I forget", "I think", "I want"] },
+        { q: "Билбейм (Bilbeym)", a: "I don't know", o: ["I know", "I don't know", "Maybe", "Sure"] },
+        { q: "Чай (Chay)", a: "Tea", o: ["Coffee", "Juice", "Tea", "Water"] },
+        { q: "Эртең (Erteng)", a: "Tomorrow", o: ["Today", "Yesterday", "Tomorrow", "Tonight"] },
+        { q: "Бүгүн (Bügün)", a: "Today", o: ["Now", "Today", "Later", "Always"] },
+        { q: "Кечээ (Kechiee)", a: "Yesterday", o: ["Tomorrow", "Last week", "Yesterday", "Today"] },
+        { q: "Дос (Dos)", a: "Friend", o: ["Family", "Friend", "Enemy", "Teacher"] },
+        { q: "Үй (Üy)", a: "House/Home", o: ["Office", "School", "House/Home", "City"] },
+        { q: "Кырк (Kyrk)", a: "Forty", o: ["Thirty", "Forty", "Fifty", "Ten"] },
+        { q: "Жүз (Jüz)", a: "Hundred", o: ["Ten", "Thousand", "Hundred", "Fifty"] },
+        { q: "Бир (Bir)", a: "One", o: ["One", "Two", "Three", "Zero"] },
+        { q: "Көп (Köp)", a: "Many/Much", o: ["Few", "Many/Much", "Empty", "Full"] },
+        { q: "Аз (Az)", a: "Little/Few", o: ["A lot", "Little/Few", "Nothing", "Everything"] },
+        { q: "Кымбат (Kymbat)", a: "Expensive", o: ["Cheap", "Free", "Expensive", "New"] },
+        { q: "Арзан (Arzan)", a: "Cheap", o: ["Expensive", "Cheap", "Old", "Bad"] },
+        { q: "Ысык (Ysyk)", a: "Hot", o: ["Cold", "Warm", "Hot", "Dry"] },
+        { q: "Суук (Suuk)", a: "Cold", o: ["Hot", "Wet", "Cold", "Windy"] },
+        { q: "Эшик (Eshik)", a: "Door", o: ["Window", "Wall", "Door", "Roof"] },
+        { q: "Терезе (Tereze)", a: "Window", o: ["Door", "Floor", "Table", "Window"] },
+        { q: "Макул (Makul)", a: "Okay/Agreed", o: ["No", "Wait", "Okay/Agreed", "Never"] }
+    ];
+
+    let currentLessonIdx = 0;
+    let isFlipped = false;
+
+    function updateLesson() {
+        const item = phrases[currentLessonIdx];
+        const textEl = document.getElementById('lesson-text');
+        const subEl = document.getElementById('lesson-sub');
+        
+        if (!isFlipped) {
+            textEl.innerText = item.q.split(' (')[0];
+            subEl.innerText = "(" + item.q.split(' (')[1];
+        } else {
+            textEl.innerText = item.a;
+            subEl.innerText = "(English Translation)";
+        }
+        document.getElementById('lesson-count').innerText = currentLessonIdx + 1;
+    }
+
+    function flipCard() { isFlipped = !isFlipped; updateLesson(); }
+    function nextLesson() { if(currentLessonIdx < 49) { currentLessonIdx++; isFlipped = false; updateLesson(); } }
+    function prevLesson() { if(currentLessonIdx > 0) { currentLessonIdx--; isFlipped = false; updateLesson(); } }
+
+    // VOICE LOGIC - Reads transcription for accuracy
+    function speakText() {
+        const item = phrases[currentLessonIdx];
+        
+        // Find text inside brackets
+        const regExp = /\(([^)]+)\)/;
+        const matches = regExp.exec(item.q);
+        const textToRead = (matches && matches[1]) ? matches[1] : item.q;
+
+        const utterance = new SpeechSynthesisUtterance(textToRead);
+        utterance.lang = 'en-US'; // Use English engine to read Latin letters
+        utterance.rate = 0.85;    // Slower for learning
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // QUIZ LOGIC
+    let quizSet = [];
+    let currentQIdx = 0;
+    let score = 0;
+    let timeLeft = 60;
+    let timer;
+    let answers = [];
+
+    function startQuizMode() {
+        document.getElementById('lesson-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        quizSet = [...phrases].sort(() => 0.5 - Math.random()).slice(0, 10);
+        showQuizQuestion();
+        startTimer();
+    }
+
+    function startTimer() {
+        timer = setInterval(() => {
+            timeLeft--;
+            let m = Math.floor(timeLeft / 60);
+            let s = timeLeft % 60;
+            document.getElementById('timer').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+            if(timeLeft <= 0) endQuiz();
+        }, 1000);
+    }
+
+    function showQuizQuestion() {
+        const q = quizSet[currentQIdx];
+        document.getElementById('q-idx').innerText = currentQIdx + 1;
+        document.getElementById('quiz-question').innerText = q.q;
+        const optDiv = document.getElementById('options');
+        optDiv.innerHTML = '';
+        q.o.forEach(opt => {
+            const b = document.createElement('button');
+            b.innerText = opt;
+            b.onclick = () => handleAnswer(opt);
+            optDiv.appendChild(b);
+        });
+    }
+
+    function handleAnswer(choice) {
+        const correct = quizSet[currentQIdx].a;
+        answers.push({ q: quizSet[currentQIdx].q, u: choice, c: correct });
+        if(choice === correct) score++;
+        currentQIdx++;
+        if(currentQIdx < 10) showQuizQuestion(); else endQuiz();
+    }
+
+    function endQuiz() {
+        clearInterval(timer);
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+        const body = document.getElementById('results-body');
+        answers.forEach(item => {
+            body.innerHTML += `<tr><td>${item.q}</td><td class="${item.u==item.c?'correct':'wrong'}">${item.u}</td><td>${item.c}</td></tr>`;
+        });
+    }
+
+    updateLesson();
+</script>
+</body>
+</html>
